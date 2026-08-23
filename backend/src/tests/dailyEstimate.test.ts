@@ -386,7 +386,9 @@ test("daily video play growth is unique, baseline-aware, and excludes archived a
   const yesterday = new Date("2026-07-19T12:00:00.000Z");
   const today = new Date("2026-07-20T03:00:00.000Z");
   const sharedVideo = video(account.id, "video-shared", 130);
-  const currentOnlyVideo = video(account.id, "video-current-only", 50);
+  const currentOnlyVideo = { ...video(account.id, "video-current-only", 50), publishedAt: "2026-07-18T00:00:00.000Z" };
+  const todayPublishedVideo = { ...video(account.id, "video-today-published", 130), publishedAt: "2026-07-19T16:30:00.000Z" };
+  const todayPublishedNoPlayVideo = { ...video(account.id, "video-today-no-play", null), publishedAt: "2026-07-19T16:45:00.000Z" };
   const sharedTasks = [
     { ...task(account.id, "task-a", "mission-a", 0), xingtuPlayCount: 100 },
     { ...task(account.id, "task-b", "mission-b", 0), xingtuPlayCount: 80 }
@@ -407,7 +409,7 @@ test("daily video play growth is unique, baseline-aware, and excludes archived a
   db.finalizeDailySnapshots(getShanghaiDateKey(yesterday), yesterday);
   db.replaceAccountSyncData(account.id, {
     tasks: sharedTasks,
-    videos: [sharedVideo, currentOnlyVideo],
+    videos: [sharedVideo, currentOnlyVideo, todayPublishedVideo, todayPublishedNoPlayVideo],
     links: sharedLinks
   }, today);
   db.updateAccountStatus(account.id, { loginStatus: "active", lastSyncAt: today.toISOString() });
@@ -420,25 +422,60 @@ test("daily video play growth is unique, baseline-aware, and excludes archived a
   const rows = db.listVideoPlayGrowthRows(today);
   const sharedRow = rows.find((row) => row.videoId === "video-shared");
   const currentOnlyRow = rows.find((row) => row.videoId === "video-current-only");
+  const todayPublishedRow = rows.find((row) => row.videoId === "video-today-published");
+  const todayPublishedNoPlayRow = rows.find((row) => row.videoId === "video-today-no-play");
   const taskRow = db.listTaskVideoRows({}, today).find((row) => row.taskId === "task-a");
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 4);
   assert.equal(sharedRow?.taskName, "mission-a,mission-b");
   assert.equal(sharedRow?.playDelta, 50);
   assert.equal(currentOnlyRow?.taskName, null);
   assert.equal(currentOnlyRow?.playDelta, null);
+  assert.equal(todayPublishedRow?.dailyPlayGrowth, 130);
+  assert.equal(todayPublishedRow?.yesterdayActualPlayCount, null);
+  assert.equal(todayPublishedNoPlayRow?.dailyPlayGrowth, null);
   assert.equal(sharedRow?.dailyPlayGrowth, 30);
   assert.equal(currentOnlyRow?.dailyPlayGrowth, null);
   assert.equal(taskRow?.yesterdayActualPlayCount, 100);
   assert.equal(taskRow?.dailyPlayGrowth, 30);
   assert.deepEqual(db.getDailyPlayGrowthSummary(today), {
-    dailyPlayGrowth: 30,
+    dailyPlayGrowth: 160,
     dailyPlayGrowthCoverage: {
-      totalVideos: 2,
-      eligibleVideos: 1,
+      totalVideos: 4,
+      eligibleVideos: 2,
       baselineDate: "2026-07-19"
     }
   });
   assert.equal(rows.some((row) => row.accountName === "archived video growth account"), false);
+  db.deleteAccount(account.id);
+});
+
+test("today-published videos use current plays as growth without a daily baseline", () => {
+  const db = new AppDatabase(":memory:");
+  const account = db.createAccount("today published video account");
+  const today = new Date("2026-07-20T03:00:00.000Z");
+  const todayTask = { ...task(account.id, "today-task", "today-mission", 0), publishedAt: "2026-07-19T16:30:00.000Z" };
+  const todayVideo = { ...video(account.id, "today-video", 130), publishedAt: "2026-07-19T16:30:00.000Z" };
+
+  db.replaceAccountSyncData(account.id, {
+    tasks: [todayTask],
+    videos: [todayVideo],
+    links: [{ taskId: todayTask.id, videoId: todayVideo.id }]
+  }, today);
+
+  const videoRow = db.listVideoPlayGrowthRows(today)[0];
+  const taskRow = db.listTaskVideoRows({}, today)[0];
+  assert.equal(videoRow?.dailyPlayGrowth, 130);
+  assert.equal(videoRow?.yesterdayActualPlayCount, null);
+  assert.equal(taskRow?.dailyPlayGrowth, 130);
+  assert.equal(taskRow?.yesterdayActualPlayCount, null);
+  assert.deepEqual(db.getDailyPlayGrowthSummary(today), {
+    dailyPlayGrowth: 130,
+    dailyPlayGrowthCoverage: {
+      totalVideos: 1,
+      eligibleVideos: 1,
+      baselineDate: "2026-07-19"
+    }
+  });
   db.deleteAccount(account.id);
 });
 

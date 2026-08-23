@@ -239,7 +239,7 @@ export default function AppShell() {
                   <Metric
                     label="今日新增播放量"
                     value={formatSignedNumber(data.dashboard?.dailyPlayGrowth)}
-                    caption={`${data.dashboard?.dailyPlayGrowthCoverage.eligibleVideos ?? 0} / ${data.dashboard?.dailyPlayGrowthCoverage.totalVideos ?? 0} 个视频有昨日基线`}
+                    caption={`${data.dashboard?.dailyPlayGrowthCoverage.eligibleVideos ?? 0} / ${data.dashboard?.dailyPlayGrowthCoverage.totalVideos ?? 0} 个视频可计算`}
                     tone={(data.dashboard?.dailyPlayGrowth ?? 0) < 0 ? "negative" : "positive"}
                   />
                   <Metric label="今日已发布视频" value={formatNumber(insights.publishedToday)} caption="按上海日期" />

@@ -1037,8 +1037,10 @@ export class AppDatabase {
           v.actual_play_count as actualPlayCount,
           yesterdayVideo.actual_play_count as yesterdayActualPlayCount,
           CASE
-            WHEN v.actual_play_count IS NULL OR yesterdayVideo.actual_play_count IS NULL THEN NULL
-            ELSE v.actual_play_count - yesterdayVideo.actual_play_count
+            WHEN v.actual_play_count IS NULL THEN NULL
+            WHEN yesterdayVideo.actual_play_count IS NOT NULL THEN v.actual_play_count - yesterdayVideo.actual_play_count
+            WHEN date(COALESCE(v.published_at, t.published_at), '+8 hours') = ? THEN v.actual_play_count
+            ELSE NULL
           END as dailyPlayGrowth,
           CASE
             WHEN t.xingtu_play_count IS NULL OR v.actual_play_count IS NULL THEN NULL
@@ -1079,11 +1081,12 @@ export class AppDatabase {
         ${where}
         ORDER BY a.display_name ASC, t.task_name ASC, COALESCE(v.published_at, t.published_at) DESC, t.id ASC
       `)
-      .all(yesterdayDate, yesterdayDate, todayDate, yesterdayDate, ...params) as TaskVideoRow[];
+      .all(yesterdayDate, yesterdayDate, todayDate, yesterdayDate, todayDate, ...params) as TaskVideoRow[];
   }
 
   listVideoPlayGrowthRows(now = new Date()): VideoPlayGrowthRow[] {
     const yesterdayDate = getPreviousDateKey(now);
+    const todayDate = getShanghaiDateKey(now);
     return this.db
       .prepare(`
         WITH yesterday_video_snapshots AS (
@@ -1117,8 +1120,10 @@ export class AppDatabase {
           linked.playDelta as playDelta,
           yesterday.actual_play_count as yesterdayActualPlayCount,
           CASE
-            WHEN v.actual_play_count IS NULL OR yesterday.actual_play_count IS NULL THEN NULL
-            ELSE v.actual_play_count - yesterday.actual_play_count
+            WHEN v.actual_play_count IS NULL THEN NULL
+            WHEN yesterday.actual_play_count IS NOT NULL THEN v.actual_play_count - yesterday.actual_play_count
+            WHEN date(v.published_at, '+8 hours') = ? THEN v.actual_play_count
+            ELSE NULL
           END as dailyPlayGrowth,
           v.video_status as videoStatus
         FROM videos v
@@ -1129,7 +1134,7 @@ export class AppDatabase {
         WHERE a.archived_at IS NULL
         ORDER BY dailyPlayGrowth IS NULL ASC, dailyPlayGrowth DESC, v.actual_play_count DESC, v.published_at DESC, v.id ASC
       `)
-      .all(yesterdayDate) as VideoPlayGrowthRow[];
+      .all(yesterdayDate, todayDate) as VideoPlayGrowthRow[];
   }
 
   getDailyPlayGrowthSummary(now = new Date()): DailyPlayGrowthSummary {
