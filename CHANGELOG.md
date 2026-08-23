@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5 - 2026-08-24
+
+### Improved
+
+- Improve historical estimate charts with a linear Y-axis, grid lines, compact value labels, and keyboard-accessible detail tooltips.
+- Keep chart values readable across large ranges and on narrow screens with a horizontally scrollable plot area.
+
 ## 1.0.4 - 2026-08-19
 
 ### Added

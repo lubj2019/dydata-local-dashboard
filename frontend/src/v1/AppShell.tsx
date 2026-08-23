@@ -3,7 +3,8 @@ import * as XLSX from "xlsx";
 import { archiveV2Account, createV2Account, getAccounts, getAutoSyncStatus, getDashboardSummary, getDashboardTrend, getV2Tasks, getV2Videos, launchV2Login, runV2Sync, syncV2Account } from "../api";
 import type { AccountSummary, AutoSyncStatus, DashboardSummary, DashboardTrend, DailyEstimateSummary, TaskVideoRow, VideoPlayGrowthRow } from "../types";
 import { LoginStatusBadge, StatusBadge } from "./StatusBadge";
-import { formatDateTime, formatMoney, formatNumber, formatSignedMoney, formatSignedNumber, getShanghaiDate } from "./format";
+import { formatCompactMoney, formatDateTime, formatMoney, formatNumber, formatSignedMoney, formatSignedNumber, getShanghaiDate } from "./format";
+import { getTrendAxisTicks, getTrendBarHeight } from "./trendChart";
 import { nextVideoSort, sortVideoRows, type VideoSort, type VideoSortKey } from "../videoSorting";
 import { groupTaskRows } from "../taskGrouping";
 import "./v1.css";
@@ -558,6 +559,7 @@ function AnalyticsState({ summary }: { summary: DailyEstimateSummary | null }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState(summary?.snapshotDate ?? "");
   const [trend, setTrend] = useState<DashboardTrend | null>(null);
+  const [activeTrendPoint, setActiveTrendPoint] = useState<DashboardTrend["points"][number] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -585,7 +587,8 @@ function AnalyticsState({ summary }: { summary: DailyEstimateSummary | null }) {
       .finally(() => setLoading(false));
   }, [from, range, to]);
 
-  const maxTotal = Math.max(...(trend?.points.map((point) => point.total ?? 0) ?? [0]), 1);
+  const maxTotal = Math.max(...(trend?.points.map((point) => point.total ?? 0).filter(Number.isFinite) ?? [0]), 1);
+  const axisTicks = getTrendAxisTicks(maxTotal);
   return (
     <>
       <div className="v1-section-header v1-analytics-toolbar">
@@ -602,8 +605,49 @@ function AnalyticsState({ summary }: { summary: DailyEstimateSummary | null }) {
       {error ? <div className="v1-alert">{error}</div> : null}
       {loading ? <div className="v1-empty">加载趋势中...</div> : trend?.points.length ? (
         <>
-          <div className="v1-trend-chart" aria-label="预估金额趋势">
-            {trend.points.map((point) => <div className="v1-trend-column" key={point.date}><div className={`v1-trend-bar${point.isComplete ? "" : " v1-trend-bar-incomplete"}`} style={{ height: `${point.total === null ? 4 : Math.max(4, (point.total / maxTotal) * 100)}%` }} title={`${point.date}: ${formatMoney(point.total)}`} /><span>{point.date.slice(5)}</span></div>)}
+          <div className="v1-trend-chart" role="img" aria-label="预估金额趋势">
+            <div className="v1-trend-axis" aria-hidden="true">
+              {axisTicks.map((tick) => <span key={tick}>{formatCompactMoney(tick)}</span>)}
+            </div>
+            <div className="v1-trend-plot-scroll">
+              <div className="v1-trend-plot">
+                <div className="v1-trend-grid" aria-hidden="true">
+                  {axisTicks.map((tick, index) => <span key={tick} style={{ top: `${index / (axisTicks.length - 1) * 100}%` }} />)}
+                </div>
+                <div className="v1-trend-columns">
+                  {trend.points.map((point) => {
+                    const height = point.total === null ? 4 : Math.max(4, getTrendBarHeight(point.total, maxTotal));
+                    const isActive = activeTrendPoint?.date === point.date;
+                    const snapshotStatus = point.isComplete ? "完整" : "待补全";
+                    return <div
+                      className="v1-trend-column"
+                      key={point.date}
+                      role="img"
+                      tabIndex={0}
+                      aria-label={`${point.date}，预估金额 ${formatMoney(point.total)}，快照${snapshotStatus}`}
+                      onMouseEnter={() => setActiveTrendPoint(point)}
+                      onMouseLeave={() => setActiveTrendPoint(null)}
+                      onFocus={() => setActiveTrendPoint(point)}
+                      onBlur={() => setActiveTrendPoint(null)}
+                    >
+                      <div className="v1-trend-bar-stack" style={{ height: `${height}%` }}>
+                        <span className="v1-trend-value-label">{formatCompactMoney(point.total)}</span>
+                        <div className={`v1-trend-bar${point.isComplete ? "" : " v1-trend-bar-incomplete"}`} />
+                      </div>
+                      <span className="v1-trend-date">{point.date.slice(5)}</span>
+                      {isActive ? <div className="v1-trend-tooltip">
+                        <strong>{point.date}</strong>
+                        <span>预估金额：{formatMoney(point.total)}</span>
+                        <span>快照状态：{snapshotStatus}</span>
+                        <span>新鲜快照：{formatNumber(point.freshAccountCount)}</span>
+                        <span>沿用快照：{formatNumber(point.carriedForwardAccountCount)}</span>
+                        <span>缺失账号：{formatNumber(point.missingAccountCount)}</span>
+                      </div> : null}
+                    </div>;
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
           <div className="v1-table-wrap"><table className="v1-table"><thead><tr><th>日期</th><th>预估金额</th><th>新鲜快照</th><th>沿用快照</th><th>缺失账号</th><th>状态</th></tr></thead><tbody>
             {trend.points.map((point) => <tr key={`${point.date}:row`}><td>{point.date}</td><td>{formatMoney(point.total)}</td><td>{formatNumber(point.freshAccountCount)}</td><td>{formatNumber(point.carriedForwardAccountCount)}</td><td>{formatNumber(point.missingAccountCount)}</td><td><StatusBadge label={point.isComplete ? "完整" : "待补全"} tone={point.isComplete ? "good" : "warn"} /></td></tr>)}

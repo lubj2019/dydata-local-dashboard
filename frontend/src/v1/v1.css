@@ -141,9 +141,25 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .v1-task-card-metrics dd { margin: 5px 0 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
 .v1-task-details { padding: 10px; border-top: 1px solid var(--v1-line-soft); background: var(--v1-surface-subtle); }
 .v1-task-details .v1-table { background: var(--v1-surface); box-shadow: none; }
-.v1-trend-chart { display: flex; align-items: end; gap: 8px; height: 250px; margin-bottom: 18px; padding: 20px 16px 0; border: 1px solid var(--v1-line-soft); border-radius: var(--v1-radius-md); background: var(--v1-surface); box-shadow: var(--v1-shadow); }
-.v1-trend-column { display: flex; min-width: 24px; flex: 1; height: 100%; flex-direction: column; align-items: center; justify-content: end; gap: 8px; color: #64748b; font-size: 11px; }
-.v1-trend-bar { width: min(32px, 80%); min-height: 4px; border-radius: 4px 4px 0 0; background: #2563eb; }
+.v1-trend-chart { display: grid; grid-template-columns: 76px minmax(0, 1fr); height: 326px; margin-bottom: 18px; padding: 16px; border: 1px solid var(--v1-line-soft); border-radius: var(--v1-radius-md); background: var(--v1-surface); box-shadow: var(--v1-shadow); }
+.v1-trend-axis { display: flex; min-height: 0; padding: 0 10px 28px 0; flex-direction: column; justify-content: space-between; color: #64748b; font-size: 11px; text-align: right; }
+.v1-trend-axis span { line-height: 1; white-space: nowrap; }
+.v1-trend-plot-scroll { min-width: 0; overflow-x: auto; overflow-y: visible; }
+.v1-trend-plot { position: relative; min-width: 100%; width: max-content; height: 100%; }
+.v1-trend-grid { position: absolute; inset: 0 0 28px; pointer-events: none; }
+.v1-trend-grid span { position: absolute; right: 0; left: 0; border-top: 1px solid #e5eaf2; }
+.v1-trend-grid span:last-child { border-top-color: #94a3b8; }
+.v1-trend-columns { position: relative; z-index: 1; display: flex; gap: 10px; min-width: max(100%, 520px); height: 100%; }
+.v1-trend-column { position: relative; display: flex; min-width: 34px; flex: 1 0 34px; height: 100%; align-items: center; justify-content: end; color: #64748b; font-size: 11px; outline: none; }
+.v1-trend-column:focus-visible { border-radius: 5px; box-shadow: 0 0 0 3px rgba(37, 99, 235, .2); }
+.v1-trend-bar-stack { position: absolute; right: 0; bottom: 28px; left: 0; display: flex; justify-content: end; }
+.v1-trend-bar { width: min(34px, 80%); height: 100%; min-height: 4px; margin: 0 auto; border-radius: 4px 4px 0 0; background: #2563eb; }
+.v1-trend-value-label { position: absolute; right: 0; bottom: calc(100% + 5px); left: 0; overflow: hidden; color: #334155; font-size: 10px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.v1-trend-date { position: absolute; bottom: 0; width: 100%; text-align: center; white-space: nowrap; }
+.v1-trend-tooltip { position: absolute; z-index: 3; bottom: 44px; left: 50%; display: grid; min-width: 174px; max-width: 220px; gap: 4px; padding: 9px 11px; border: 1px solid #dbe3ef; border-radius: 6px; background: #ffffff; box-shadow: 0 8px 22px rgba(15, 23, 42, .16); color: #475569; font-size: 11px; line-height: 1.35; pointer-events: none; transform: translateX(-50%); }
+.v1-trend-tooltip strong { color: #0f172a; font-size: 12px; }
+.v1-trend-column:first-child .v1-trend-tooltip { left: 0; transform: none; }
+.v1-trend-column:last-child .v1-trend-tooltip { right: 0; left: auto; transform: none; }
 .v1-trend-bar-incomplete { background: #f59e0b; }
 .v1-cell-error { max-width: 260px; overflow: hidden; color: var(--v1-danger); text-overflow: ellipsis; }
 .v1-empty, .v1-analytics-state { display: grid; min-height: 126px; place-items: center; border: 1px dashed #cbd5e1; border-radius: var(--v1-radius-md); color: var(--v1-muted); background: rgba(255, 255, 255, .6); }
@@ -197,6 +213,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .v1-task-card-toggle { align-items: flex-start; flex-direction: column; gap: 10px; }
   .v1-task-card-metrics div { padding: 10px 12px; }
   .v1-video-table { min-width: 980px; }
+  .v1-trend-chart { grid-template-columns: 64px minmax(0, 1fr); padding: 12px; }
+  .v1-trend-columns { min-width: 720px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

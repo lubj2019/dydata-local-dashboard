@@ -9,6 +9,19 @@ export function formatMoney(value) {
         maximumFractionDigits: 2
     }).format(value);
 }
+export function formatCompactMoney(value) {
+    if (value === null || value === undefined || !Number.isFinite(value)) {
+        return "--";
+    }
+    const absoluteValue = Math.abs(value);
+    if (absoluteValue < 10_000) {
+        return formatMoney(value);
+    }
+    const unit = absoluteValue >= 100_000_000 ? "亿" : "万";
+    const divisor = unit === "亿" ? 100_000_000 : 10_000;
+    const amount = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 }).format(value / divisor);
+    return `¥${amount}${unit}`;
+}
 export function formatSignedMoney(value) {
     if (value === null || value === undefined || !Number.isFinite(value)) {
         return "--";
